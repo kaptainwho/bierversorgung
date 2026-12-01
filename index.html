@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bierversorgung Regensburg</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Regensburg · Altstadt</div>
+      <h1>Bierversorgung</h1>
+      <p>Restaurants eintragen, gemeinsam bewerten, Gewinner und Verlierer sehen.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="codebar">
+    <div class="state" id="codeState">Ansehen kann jeder. Zum Eintragen, Bewerten und Löschen brauchst du den Gruppencode.</div>
+    <form id="codeForm" autocomplete="off">
+      <input type="password" id="codeInput" placeholder="Gruppencode" aria-label="Gruppencode">
+      <button type="submit" id="codeBtn">Freischalten</button>
+    </form>
+    <button type="button" class="ghost" id="logoutBtn" hidden>Abmelden</button>
+  </div>
+
+  <section class="board" aria-label="Rangliste">
+    <div class="rank top"><div><div class="eyebrow">Beste Punktzahl</div><h2>Top 3</h2></div><ol id="top"><li class="empty">Lädt …</li></ol></div>
+    <div class="rank flop"><div><div class="eyebrow">Niedrigste Punktzahl</div><h2>Flop 3</h2></div><ol id="flop"><li class="empty">Lädt …</li></ol></div>
+  </section>
+
+  <section class="forms">
+    <div class="panel">
+      <div><div class="eyebrow">Bewertungsfeld</div><h2>Restaurant bewerten</h2></div>
+      <form id="rateForm" autocomplete="off">
+        <div class="row2">
+          <label>Restaurant<input type="text" id="rateName" list="names" placeholder="Name eintippen oder unten in der Liste antippen" required></label>
+          <label>Wer bewertet?<input type="text" id="rater" placeholder="z. B. Person1"></label>
+        </div>
+        <div class="crit" id="crit"></div>
+        <label>Freisitz vorhanden?
+          <select id="rateFreisitz"><option value="">unverändert lassen</option><option value="ja">ja</option><option value="nein">nein</option></select>
+        </label>
+        <div class="preview">
+          <div><div class="eyebrow">Punkte dieser Bewertung</div><div class="big" id="previewPts">–</div></div>
+          <button type="submit" id="rateBtn">Bewertung speichern</button>
+        </div>
+        <p class="err" id="rateErr" hidden></p>
+      </form>
+      <div class="scheme" id="scheme"></div>
+    </div>
+
+    <div class="panel">
+      <div><div class="eyebrow">Eingabefeld</div><h2>Neues Restaurant</h2></div>
+      <form id="addForm" autocomplete="off">
+        <label>Name<input type="text" id="newName" placeholder="z. B. Gloria Trattoria" required></label>
+        <label>Kategorie<input type="text" id="newKat" list="kats" placeholder="z. B. italiano"></label>
+        <label>Freisitz
+          <select id="newFreisitz"><option value="">weiß nicht</option><option value="ja">ja</option><option value="nein">nein</option></select>
+        </label>
+        <button type="submit" id="addBtn">Restaurant hinzufügen</button>
+        <p class="err" id="addErr" hidden></p>
+      </form>
+      <p class="hint">Nach dem Hinzufügen steht das Restaurant direkt im Bewertungsfeld bereit. Löschen geht unten in der Liste über den Knopf am Zeilenende.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="listhead">
+      <div><div class="eyebrow">Alle Restaurants</div><h2 id="listTitle">Restaurants</h2></div>
+      <div class="tools">
+        <input type="text" id="filter" placeholder="Suchen nach Name oder Kategorie" aria-label="Liste durchsuchen">
+        <select id="sort" aria-label="Sortierung"><option value="pts">nach Punkten</option><option value="name">nach Name</option><option value="open">unbewertet zuerst</option></select>
+      </div>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Name</th><th>Kategorie</th><th class="num">Punkte</th><th class="num">Bewertungen</th><th>Freisitz</th><th aria-label="Löschen"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<datalist id="names"></datalist>
+<datalist id="kats"></datalist>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
