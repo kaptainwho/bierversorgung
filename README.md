@@ -9,8 +9,6 @@ ein Bewertungsfeld und eine Löschfunktion.
 
 ## Bewertungsschema
 
-Wie in `Bierversorgung.xlsx`:
-
 | Kriterium | Gewicht |
 |---|---|
 | Essen | 1,3 |
@@ -19,10 +17,13 @@ Wie in `Bierversorgung.xlsx`:
 | Preis | 1,2 |
 | Location | 1,0 |
 | Lage | 0,5 |
-| Vegan-Angebot | 0,8 |
 | Freisitz (ja = 5, sonst 3) | 0,8 |
 
-Punkte = Summe ÷ 8 (maximal 5). Bei mehreren Bewertungen wird pro Kriterium der Durchschnitt genommen.
+Punkte = Summe ÷ 7,2 (maximal 5).
+
+- **Veggie-friendly** wird mitbewertet und in der Liste als eigene Spalte angezeigt, zählt aber nicht zu den Punkten. Es ersetzt das frühere Kriterium „Vegan-Angebot“, dessen Werte übernommen wurden.
+- **Altbewertungen:** Alle Bewertungen von vor Dezember 2026 (`legacy = true`) bilden pro Restaurant einen Block. Sobald neue Bewertungen dazukommen, zählt der Durchschnitt dieses Blocks nur mit Faktor 0,5, jede neue Bewertung mit Faktor 1. Beispiel: alter Schnitt 4,0, eine neue Bewertung 3,0 → (0,5 × 4,0 + 3,0) ÷ 1,5 = 3,33.
+- Mehrere neue Bewertungen werden pro Kriterium gemittelt.
 
 ## Zugriff
 

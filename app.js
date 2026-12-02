@@ -1,8 +1,13 @@
 (function () {
 "use strict";
-// Bewertungsschema aus Bierversorgung.xlsx: Gewicht je Kriterium, Freisitz ja = 5, sonst 3, Summe / 8
-const CRIT = [["essen","Essen",1.3],["trinken","Trinken",1.2],["service","Service",1.2],["preis","Preis",1.2],["location","Location",1],["lage","Lage",0.5],["vegan","Vegan-Angebot",0.8]];
+// Bewertungsschema: Gewicht je Kriterium, Freisitz ja = 5, sonst 3, geteilt durch die Summe der Gewichte (7,2)
+const CRIT = [["essen","Essen",1.3],["trinken","Trinken",1.2],["service","Service",1.2],["preis","Preis",1.2],["location","Location",1],["lage","Lage",0.5]];
 const W_FREISITZ = 0.8;
+const DIVISOR = CRIT.reduce((s, c) => s + c[2], 0) + W_FREISITZ;
+// Veggie-friendly wird erfasst und angezeigt, zählt aber nicht zu den Punkten
+const VEGGIE = ["veggie", "Veggie-friendly"];
+// Altbewertungen (vor Dezember 2026) zählen als ein Block mit Faktor 0,5, sobald neue Bewertungen dazukommen
+const W_LEGACY = 0.5;
 const CFG = window.BIER_CONFIG;
 const CODE_KEY = "bierversorgung.code";
 
@@ -38,22 +43,36 @@ async function api(path, opts) {
 const rpc = (fn, args) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
 
 async function load() {
-  const data = await api("restaurants?select=id,name,kat,freisitz,ratings(rater,essen,trinken,service,preis,location,lage,vegan,created_at)&order=name");
+  const data = await api("restaurants?select=id,name,kat,freisitz,ratings(rater,essen,trinken,service,preis,location,lage,veggie,legacy,created_at)&order=name");
   restaurants = data.map(r => ({ ...r, ratings: (r.ratings || []).map(x => {
-    const o = { by: x.rater }; for (const [c] of CRIT) o[c] = Number(x[c]); return o; }) }));
+    const o = { by: x.rater, legacy: !!x.legacy, veggie: x.veggie == null ? null : Number(x.veggie) };
+    for (const [c] of CRIT) o[c] = Number(x[c]); return o; }) }));
   render();
 }
 
 // ---------- Berechnung ----------
 function points(vals, freisitz) {
   let s = 0; for (const [c, , w] of CRIT) { const v = vals[c]; if (typeof v !== "number" || isNaN(v)) return null; s += w * v; }
-  return (s + W_FREISITZ * (freisitz === "ja" ? 5 : 3)) / 8;
+  return (s + W_FREISITZ * (freisitz === "ja" ? 5 : 3)) / DIVISOR;
+}
+const isNum = v => typeof v === "number" && !isNaN(v);
+const mean = xs => xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length : null;
+// Gewichteter Schnitt: Altbewertungen als ein Block (Faktor 0,5, wenn neue da sind), jede neue Bewertung Faktor 1
+function weighted(r, field) {
+  const oldVals = r.ratings.filter(x => x.legacy).map(x => x[field]).filter(isNum);
+  const newVals = r.ratings.filter(x => !x.legacy).map(x => x[field]).filter(isNum);
+  const parts = newVals.map(v => [v, 1]);
+  const om = mean(oldVals);
+  if (om != null) parts.push([om, newVals.length ? W_LEGACY : 1]);
+  if (!parts.length) return null;
+  return parts.reduce((s, [v, w]) => s + v * w, 0) / parts.reduce((s, [, w]) => s + w, 0);
 }
 function averages(r) {
   if (!r.ratings || !r.ratings.length) return null;
-  const a = {}; for (const [c] of CRIT) { const xs = r.ratings.map(x => x[c]); a[c] = xs.reduce((p, q) => p + q, 0) / xs.length; }
+  const a = {}; for (const [c] of CRIT) a[c] = weighted(r, c);
   return a;
 }
+function veggieAvg(r) { return r.ratings && r.ratings.length ? weighted(r, VEGGIE[0]) : null; }
 function score(r) { const a = averages(r); return a ? points(a, r.freisitz) : null; }
 function find(name) { return restaurants.find(r => key(r.name) === key(name)); }
 
@@ -81,21 +100,26 @@ function render() {
   showAverages(); updatePreview(); renderTable();
 }
 
+function slider(c, l, note) {
+  const inp = el("input", { type: "range", min: "1", max: "5", step: "0.5", value: "3", id: "r_" + c, "aria-label": l });
+  const out = el("output", { id: "o_" + c, text: "3,0" });
+  inp.addEventListener("input", () => { out.textContent = Number(inp.value).toLocaleString("de-DE", { minimumFractionDigits: 1 }); updatePreview(); });
+  return el("div", { cls: "c" + (note ? " extra" : "") }, [el("span", { cls: "l" }, [document.createTextNode(l), el("small", { id: "a_" + c })]), inp, out]);
+}
 function buildCrit() {
-  $("crit").replaceChildren(...CRIT.map(([c, l]) => {
-    const inp = el("input", { type: "range", min: "1", max: "5", step: "0.5", value: "3", id: "r_" + c, "aria-label": l });
-    const out = el("output", { id: "o_" + c, text: "3,0" });
-    inp.addEventListener("input", () => { out.textContent = Number(inp.value).toLocaleString("de-DE", { minimumFractionDigits: 1 }); updatePreview(); });
-    return el("div", { cls: "c" }, [el("span", { cls: "l" }, [document.createTextNode(l), el("small", { id: "a_" + c })]), inp, out]);
-  }));
+  $("crit").replaceChildren(...CRIT.map(([c, l]) => slider(c, l)), slider(VEGGIE[0], VEGGIE[1], true));
   $("scheme").replaceChildren(el("span", { text: "Gewichtung:" }),
     ...CRIT.map(([, l, w]) => el("span", null, [document.createTextNode(l + " "), el("b", { text: "×" + String(w).replace(".", ",") })])),
     el("span", null, [document.createTextNode("Freisitz "), el("b", { text: "×0,8" }), document.createTextNode(" (ja = 5, sonst 3)")]),
-    el("span", { text: "Summe ÷ 8 = Punkte (max. 5)" }));
+    el("span", { text: "Summe ÷ 7,2 = Punkte (max. 5)" }),
+    el("span", { text: "Veggie-friendly zählt nicht zu den Punkten." }),
+    el("span", { text: "Bewertungen von vor Dezember 2026 zählen neben neuen Bewertungen nur mit Faktor 0,5." }));
 }
 function showAverages() {
   const r = find($("rateName").value); const a = r ? averages(r) : null;
   for (const [c] of CRIT) $("a_" + c).textContent = a ? "bisher Ø " + fmt(a[c]) : (r ? "noch unbewertet" : "");
+  const v = r ? veggieAvg(r) : null;
+  $("a_" + VEGGIE[0]).textContent = v != null ? "bisher Ø " + fmt(v) + " · zählt nicht zu den Punkten" : "zählt nicht zu den Punkten";
 }
 function currentVals() { const v = {}; for (const [c] of CRIT) v[c] = Number($("r_" + c).value); return v; }
 function updatePreview() {
@@ -116,6 +140,7 @@ function renderTable() {
   $("rows").replaceChildren(...rows.map(x => {
     const tr = el("tr", { tabindex: "0", title: "Zum Bewerten auswählen" }, [
       el("td", { cls: "nm", text: x.r.name }), el("td", { text: x.r.kat || "–" }), el("td", { cls: "num", text: fmt(x.p) }),
+      el("td", { cls: "num veg", text: fmt(veggieAvg(x.r)) }),
       el("td", { cls: "num", text: String(x.r.ratings.length) }),
       el("td", null, [x.r.freisitz ? el("span", { cls: "chip" + (x.r.freisitz === "nein" ? " no" : ""), text: x.r.freisitz }) : document.createTextNode("–")]),
       el("td", { cls: "act" }, [delButton(x.r)])]);
@@ -204,10 +229,10 @@ $("rateForm").addEventListener("submit", e => {
   if (!r) { showErr("rateErr", "Dieses Restaurant steht nicht in der Liste. Lege es rechts unter „Neues Restaurant“ an."); return; }
   showErr("rateErr", "");
   const v = currentVals();
-  write(() => rpc("add_rating", {
+  write(() => rpc("add_rating_v2", {
     p_code: code, p_restaurant_id: r.id, p_rater: $("rater").value.trim(),
     p_essen: v.essen, p_trinken: v.trinken, p_service: v.service, p_preis: v.preis,
-    p_location: v.location, p_lage: v.lage, p_vegan: v.vegan, p_freisitz: $("rateFreisitz").value
+    p_location: v.location, p_lage: v.lage, p_veggie: Number($("r_" + VEGGIE[0]).value), p_freisitz: $("rateFreisitz").value
   }), "Bewertung für " + r.name + " gespeichert", $("rateBtn"));
 });
 $("addForm").addEventListener("submit", e => {
