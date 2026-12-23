@@ -1,0 +1,21 @@
+# Ruft mehrmals täglich die Restaurantliste ab, damit Supabase das
+# kostenlose Projekt nicht wegen Inaktivität pausiert. Liest nur.
+name: Supabase wachhalten
+
+on:
+  schedule:
+    # 4x täglich (UTC), bewusst nicht zur vollen Stunde
+    - cron: "17 3,9,15,21 * * *"
+  workflow_dispatch: # erlaubt den Start von Hand
+
+permissions:
+  contents: read
+
+jobs:
+  abruf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Datenbank abfragen
+        run: bash scripts/wachhalten.sh

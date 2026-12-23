@@ -41,6 +41,14 @@ set code_hash = extensions.crypt('NEUER-CODE', extensions.gen_salt('bf'))
 where id = 1;
 ```
 
+## Supabase wachhalten
+
+Supabase pausiert kostenlose Projekte nach etwa einer Woche mit zu wenig Aktivität. Der Workflow `.github/workflows/supabase-wachhalten.yml` fragt deshalb viermal täglich die Datenbank ab (nur lesend, über `scripts/wachhalten.sh`). Eine Garantie gegen das Pausieren ist das nicht.
+
+- **Von Hand starten:** auf GitHub unter **Actions → Supabase wachhalten → Run workflow**.
+- **60-Tage-Grenze:** GitHub schaltet Zeitpläne in öffentlichen Repos ab, wenn 60 Tage lang nichts im Repo passiert. Dann auf derselben Seite **Enable workflow** anklicken.
+- **Roter Lauf:** Die Datenbank hat nicht geantwortet. Im Supabase-Dashboard nachsehen, ob das Projekt pausiert ist, und es dort wieder starten.
+
 ## Lokal starten
 
 ```bash
